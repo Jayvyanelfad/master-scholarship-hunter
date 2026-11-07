@@ -1,12 +1,22 @@
-"""Main entry point for Master Scholarship Hunter."""
+"""Main entry point for Opportunity Hunter.
+
+The scholarship crawl is unchanged when the run selects ``scholarships``.  The
+technology, music and language engines are discovered and evaluated
+independently, each inside its own failure boundary, and every engine can be
+run on its own.
+"""
 
 from __future__ import annotations
 
 import asyncio
+import json
 
 from apify import Actor, Event
 from crawlee.crawlers import BeautifulSoupCrawler
 
+from .opportunity_adapters import build_opportunity_adapters
+from .opportunity_discovery import OpportunityDiscoverer
+from .opportunity_tracking import KeyValueTrackingRepository, update_state
 from .pipeline import build_limit_diagnostic, plan_run, rejection_breakdown
 from .routes import router
 from .routes import configure_routing
@@ -15,6 +25,7 @@ from .routes import get_requests_enqueued
 from .routes import get_requests_seen
 from .routes import get_source_health
 from .routes import reset_deduplication
+from .runner import DISCOVERY_ENGINES, SCHOLARSHIPS, run_engines, select_engines
 from .source_adapters import build_adapters
 from .sources import status_table
 
@@ -46,6 +57,169 @@ def _crawler_request_total(crawler: object) -> int:
     return 0
 
 
+def _as_list(value: object) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, (list, tuple)):
+        return [str(item) for item in value]
+    return []
+
+
+async def _run_scholarship_crawl(actor_input: dict) -> tuple[list[dict], dict, dict]:
+    """Run the existing scholarship pipeline and return its records."""
+    raw_sources = actor_input.get("sources", None)
+    if isinstance(raw_sources, str):
+        raw_sources = [raw_sources]
+    max_per_source = actor_input.get("max_results_per_source", 50)
+    try:
+        max_per_source = int(max_per_source)
+    except (TypeError, ValueError):
+        max_per_source = 50
+    verify_official = actor_input.get("verify_official", True)
+    if isinstance(verify_official, str):
+        verify_official = verify_official.strip().lower() not in {"false", "0", "no", "off"}
+
+    raw_start_urls = actor_input.get("start_urls", [{"url": DEFAULT_START_URL}])
+    max_requests = actor_input.get("max_requests_per_crawl", 300)
+    try:
+        request_limit = max(1, int(max_requests))
+    except (TypeError, ValueError):
+        request_limit = 300
+
+    user_start_urls: list[str] = []
+    for item in raw_start_urls or []:
+        if isinstance(item, str):
+            if item.strip():
+                user_start_urls.append(item.strip())
+        elif isinstance(item, dict):
+            url = item.get("url")
+            if isinstance(url, str) and url.strip():
+                user_start_urls.append(url.strip())
+
+    user_start_urls = list(dict.fromkeys(user_start_urls))
+
+    # The source registry is authoritative: by default every enabled adapter is
+    # scheduled. User Start URLs are additional legacy inputs; they never
+    # suppress registry-driven discovery.
+    plan = plan_run(
+        sources_input=raw_sources if isinstance(raw_sources, list) else None,
+        user_start_urls=user_start_urls,
+        adapters=build_adapters(),
+    )
+    configure_routing(
+        source_ids=plan.active_ids,
+        max_per_source=max_per_source,
+        verify_official=bool(verify_official),
+    )
+
+    Actor.log.info(f"Configured start URLs: {len(user_start_urls)}")
+    Actor.log.info(f"Enabled source adapters: {len(plan.active_ids)}")
+    Actor.log.info("Discovery sources:")
+    for source_id in plan.active_ids:
+        Actor.log.info(f"- {source_id}")
+    Actor.log.info(f"Discovery requests scheduled: {plan.scheduled_total}")
+    for warning in plan.warnings:
+        Actor.log.warning(warning)
+    for source_id in plan.active_ids:
+        Actor.log.info(
+            f"[Source: {source_id}] Starting discovery "
+            f"({len(plan.per_source_urls[source_id])} page(s))."
+        )
+    for entry in status_table():
+        if entry["source_id"] not in set(plan.active_ids):
+            Actor.log.info(
+                f"[Source: {entry['source_id']}] skipped ({entry['status']}). {entry['reason']}"
+            )
+
+    if not plan.start_urls:
+        Actor.log.error("No discovery URLs scheduled and no start URLs supplied.")
+        return [], {}, {}
+
+    reset_deduplication()
+    Actor.log.info(f"Request limit: {request_limit}")
+    Actor.log.info(f"Requests scheduled: {plan.scheduled_total}")
+    crawler = BeautifulSoupCrawler(
+        max_requests_per_crawl=request_limit,
+        request_handler=router,
+    )
+
+    try:
+        await crawler.run(plan.start_urls)
+    except Exception as error:
+        Actor.log.error(f"Crawler run failed: {error}")
+
+    requests_completed = get_requests_seen()
+    Actor.log.info(f"Requests completed: {requests_completed}")
+    crawling = build_limit_diagnostic(
+        scheduled=plan.scheduled_total,
+        enqueued=get_requests_enqueued(),
+        completed=requests_completed,
+        limit=request_limit,
+        stats_total=_crawler_request_total(crawler),
+    )
+    if crawling["request_limit_reached"]:
+        Actor.log.warning(
+            f"Request limit reached ({request_limit}): the research set may be "
+            f"truncated. Raise max_requests_per_crawl to cover all discovery "
+            f"and verification requests."
+        )
+
+    # Routes hold discovery records until official evidence is merged, so each
+    # dataset item is one final scholarship record.
+    for record in drain_final_records():
+        try:
+            await Actor.push_data(record)
+        except Exception as error:
+            Actor.log.warning(f"Failed to push a record, continuing: {error}")
+
+    dataset = await Actor.open_dataset()
+    dataset_data = await dataset.get_data()
+    scholarship_items = list(dataset_data.items)
+    health = get_source_health()
+
+    reasons = rejection_breakdown(scholarship_items)
+    diagnostics = {
+        "scholarships_discovered": len(scholarship_items),
+        "scholarships_verified": sum(item.get("verification_status") == "verified" for item in scholarship_items),
+        "rejected": sum(item.get("match_status") == "rejected" for item in scholarship_items),
+        "possible_matches": sum(item.get("match_status") == "possible_match" for item in scholarship_items),
+        "expired": sum(item.get("deadline_state") == "expired" for item in scholarship_items),
+        "funding_unknown": sum(item.get("funding_status") == "unknown" for item in scholarship_items),
+        "nationality_unknown": sum(item.get("nationality_match") == "unknown" for item in scholarship_items),
+        "destination_unknown": sum(item.get("destination_match") == "unknown" for item in scholarship_items),
+        "strong_matches": sum(item.get("match_status") == "strong_match" for item in scholarship_items),
+        "official_pages_checked": sum(entry.get("official_fetched", 0) for entry in health.values()),
+        "source_errors": sum(entry.get("errors", 0) for entry in health.values()),
+        "discovery_pages_seen": sum(entry.get("pages_seen", 0) for entry in health.values()),
+        "candidate_records_discovered": sum(entry.get("stored", 0) for entry in health.values()),
+        "junk_pages_skipped": sum(entry.get("junk_skipped", 0) for entry in health.values()),
+        "request_limit": crawling["request_limit"],
+        "requests_scheduled": crawling["requests_scheduled"],
+        "requests_completed": crawling["requests_completed"],
+        "request_limit_reached": crawling["request_limit_reached"],
+        **{f"reason_{key}": value for key, value in reasons.items()},
+    }
+    Actor.log.info(
+        "Scholarship diagnostics: "
+        + ", ".join(f"{key}={value}" for key, value in diagnostics.items())
+    )
+    Actor.log.info("Source health summary:")
+    for source_id in plan.active_ids:
+        entry = health.get(source_id, {})
+        discovered = entry.get("discovered", 0)
+        Actor.log.info(
+            f"{source_id}: discovered={discovered} "
+            f"official_pages_checked={entry.get('official_fetched', 0)} "
+            f"evidence_verified={entry.get('verified', 0)} "
+            f"possible_matches={entry.get('possible', 0)} "
+            f"strong_matches={entry.get('strong_matches', 0)} "
+            f"rejected={entry.get('rejected', 0)} "
+            f"junk_pages_skipped={entry.get('junk_skipped', 0)} "
+            f"errors={entry.get('errors', 0)} {entry.get('note', '')}".rstrip()
+        )
+    return scholarship_items, health, diagnostics
+
+
 async def main() -> None:
     async with Actor:
 
@@ -57,177 +231,104 @@ async def main() -> None:
 
         actor_input = await Actor.get_input() or {}
 
-        raw_sources = actor_input.get("sources", None)
-        if isinstance(raw_sources, str):
-            raw_sources = [raw_sources]
-        max_per_source = actor_input.get("max_results_per_source", 50)
-        try:
-            max_per_source = int(max_per_source)
-        except (TypeError, ValueError):
-            max_per_source = 50
-        verify_official = actor_input.get("verify_official", True)
-        if isinstance(verify_official, str):
-            verify_official = verify_official.strip().lower() not in {"false", "0", "no", "off"}
+        selection = _as_list(actor_input.get("engines"))
+        if not selection:
+            selection = _as_list(actor_input.get("opportunities"))
+        selected = select_engines(selection)
+        Actor.log.info(f"Selected engines: {', '.join(selected)}")
 
-        raw_start_urls = actor_input.get(
-            "start_urls",
-            [{"url": DEFAULT_START_URL}],
-        )
-        max_requests = actor_input.get("max_requests_per_crawl", 300)
-        try:
-            request_limit = max(1, int(max_requests))
-        except (TypeError, ValueError):
-            request_limit = 300
+        scholarship_items: list[dict] = []
+        health: dict = {}
+        diagnostics: dict = {}
 
-        user_start_urls: list[str] = []
-        for item in raw_start_urls:
-            if isinstance(item, str):
-                if item.strip():
-                    user_start_urls.append(item.strip())
+        if SCHOLARSHIPS in selected:
+            scholarship_items, health, diagnostics = await _run_scholarship_crawl(actor_input)
+        else:
+            Actor.log.info("Scholarship crawl not selected; skipping it.")
 
-            elif isinstance(item, dict):
-                url = item.get("url")
-
-                if isinstance(url, str) and url.strip():
-                    user_start_urls.append(url.strip())
-
-        # Remove duplicates while preserving order.
-        user_start_urls = list(dict.fromkeys(user_start_urls))
-
-        # The source registry is authoritative: by default every enabled
-        # adapter is scheduled. User Start URLs are additional legacy inputs;
-        # they never suppress registry-driven discovery.
-        plan = plan_run(
-            sources_input=raw_sources if isinstance(raw_sources, list) else None,
-            user_start_urls=user_start_urls,
-            adapters=build_adapters(),
-        )
-        configure_routing(
-            source_ids=plan.active_ids,
-            max_per_source=max_per_source,
-            verify_official=bool(verify_official),
-        )
-
-        Actor.log.info(f"Configured start URLs: {len(user_start_urls)}")
-        Actor.log.info(f"Enabled source adapters: {len(plan.active_ids)}")
-        Actor.log.info("Discovery sources:")
-        for source_id in plan.active_ids:
-            Actor.log.info(f"- {source_id}")
-        Actor.log.info(f"Discovery requests scheduled: {plan.scheduled_total}")
-        for warning in plan.warnings:
-            Actor.log.warning(warning)
-        for source_id in plan.active_ids:
-            Actor.log.info(
-                f"[Source: {source_id}] Starting discovery "
-                f"({len(plan.per_source_urls[source_id])} page(s))."
-            )
-        for entry in status_table():
-            if entry["source_id"] not in set(plan.active_ids):
-                Actor.log.info(
-                    f"[Source: {entry['source_id']}] skipped ({entry['status']}). {entry['reason']}"
-                )
-
-        if not plan.start_urls:
-            Actor.log.error("No discovery URLs scheduled and no start URLs supplied.")
-            return
-
-        reset_deduplication()
-        Actor.log.info(f"Request limit: {request_limit}")
-        Actor.log.info(f"Requests scheduled: {plan.scheduled_total}")
-        crawler = BeautifulSoupCrawler(
-            max_requests_per_crawl=request_limit,
-            request_handler=router,
-        )
-
-        try:
-            await crawler.run(plan.start_urls)
-        except Exception as error:
-            Actor.log.error(f"Crawler run failed: {error}")
-
-        requests_completed = get_requests_seen()
-        Actor.log.info(f"Requests completed: {requests_completed}")
-        crawling = build_limit_diagnostic(
-            scheduled=plan.scheduled_total,
-            enqueued=get_requests_enqueued(),
-            completed=requests_completed,
-            limit=request_limit,
-            stats_total=_crawler_request_total(crawler),
-        )
-        if crawling["request_limit_reached"]:
-            Actor.log.warning(
-                f"Request limit reached ({request_limit}): the research set may be "
-                f"truncated. Raise max_requests_per_crawl to cover all discovery "
-                f"and verification requests."
+        # ---- independent opportunity engines -----------------------------
+        discovery_engines = [engine for engine in selected if engine in DISCOVERY_ENGINES]
+        discoverer = None
+        if discovery_engines:
+            try:
+                max_per_engine = int(actor_input.get("max_records_per_engine", 25))
+            except (TypeError, ValueError):
+                max_per_engine = 25
+            max_per_engine = max(1, max_per_engine)
+            adapters = []
+            for engine in discovery_engines:
+                adapters.extend(build_opportunity_adapters(engine))
+            discoverer = OpportunityDiscoverer(
+                adapters, max_records_per_source=max_per_engine
             )
 
-        # Routes hold discovery records until official evidence is merged, so
-        # each dataset item is one final scholarship record.
-        for record in drain_final_records():
+        run = run_engines(selected, discoverer=discoverer)
+
+        pushed = 0
+        for record in run.records():
             try:
                 await Actor.push_data(record)
+                pushed += 1
             except Exception as error:
-                Actor.log.warning(f"Failed to push a record, continuing: {error}")
+                Actor.log.warning(f"Failed to push an opportunity record, continuing: {error}")
+        Actor.log.info(f"Opportunity records pushed: {pushed}")
 
-        # Read the final scholarship records produced by this Actor run.
-        dataset = await Actor.open_dataset()
-        dataset_data = await dataset.get_data()
-        scholarship_items = list(dataset_data.items)
-        health = get_source_health()
-
-        reasons = rejection_breakdown(scholarship_items)
-        diagnostics = {
-            "scholarships_discovered": len(scholarship_items),
-            "scholarships_verified": sum(item.get("verification_status") == "verified" for item in scholarship_items),
-            "rejected": sum(item.get("match_status") == "rejected" for item in scholarship_items),
-            "possible_matches": sum(item.get("match_status") == "possible_match" for item in scholarship_items),
-            "expired": sum(item.get("deadline_state") == "expired" for item in scholarship_items),
-            "funding_unknown": sum(item.get("funding_status") == "unknown" for item in scholarship_items),
-            "nationality_unknown": sum(item.get("nationality_match") == "unknown" for item in scholarship_items),
-            "destination_unknown": sum(item.get("destination_match") == "unknown" for item in scholarship_items),
-            "strong_matches": sum(item.get("match_status") == "strong_match" for item in scholarship_items),
-            "official_pages_checked": sum(entry.get("official_fetched", 0) for entry in health.values()),
-            "source_errors": sum(entry.get("errors", 0) for entry in health.values()),
-            "discovery_pages_seen": sum(entry.get("pages_seen", 0) for entry in health.values()),
-            "candidate_records_discovered": sum(entry.get("stored", 0) for entry in health.values()),
-            "junk_pages_skipped": sum(entry.get("junk_skipped", 0) for entry in health.values()),
-            "request_limit": crawling["request_limit"],
-            "requests_scheduled": crawling["requests_scheduled"],
-            "requests_completed": crawling["requests_completed"],
-            "request_limit_reached": crawling["request_limit_reached"],
-            **{f"reason_{key}": value for key, value in reasons.items()},
-        }
-        Actor.log.info("Run diagnostics: " + ", ".join(f"{key}={value}" for key, value in diagnostics.items()))
-        Actor.log.info("Source health summary:")
-        for source_id in plan.active_ids:
-            entry = health.get(source_id, {})
-            discovered = entry.get("discovered", 0)
+        engine_diagnostics = run.diagnostics()
+        Actor.log.info("Engine diagnostics: " + json.dumps(engine_diagnostics, default=str))
+        for engine, outcome in run.outcomes.items():
+            if not outcome.ok:
+                Actor.log.error(f"[Engine: {engine}] {outcome.error}")
             Actor.log.info(
-                f"{source_id}: discovered={discovered} "
-                f"official_pages_checked={entry.get('official_fetched', 0)} "
-                f"evidence_verified={entry.get('verified', 0)} "
-                f"possible_matches={entry.get('possible', 0)} "
-                f"strong_matches={entry.get('strong_matches', 0)} "
-                f"rejected={entry.get('rejected', 0)} "
-                f"junk_pages_skipped={entry.get('junk_skipped', 0)} "
-                f"errors={entry.get('errors', 0)} {entry.get('note', '')}".rstrip()
+                f"[Engine: {engine}] "
+                + ", ".join(f"{status}={count}" for status, count in outcome.counts().items())
             )
-            if not entry or not discovered:
-                Actor.log.info(f"[Source: {source_id}] discovered {discovered} candidates.")
-        for source_id, entry in health.items():
-            if source_id not in set(plan.active_ids):
-                Actor.log.info(
-                    f"{source_id}: discovered={entry.get('discovered', 0)} "
-                    f"errors={entry.get('errors', 0)} {entry.get('note', '')}".rstrip()
-                )
 
-        # Send the daily email digest.
-        from .emailer import send_scholarship_email
+        # ---- persistent tracking ------------------------------------------
+        repository = KeyValueTrackingRepository()
+        try:
+            state = await repository.load()
+        except Exception as error:
+            Actor.log.warning(f"Could not load tracking state, starting fresh: {error}")
+            state = {}
+        tracked = [
+            record["opportunity"]
+            for record in run.records()
+            if isinstance(record.get("opportunity"), dict)
+        ]
+        tracked.extend(
+            item["opportunity"]
+            for item in scholarship_items
+            if isinstance(item.get("opportunity"), dict)
+        )
+        state, diff = update_state(state, tracked)
+        try:
+            await repository.save(state)
+            await Actor.set_value("opportunity-tracking-diff", diff.as_dict())
+        except Exception as error:
+            Actor.log.warning(f"Could not persist tracking state: {error}")
+        Actor.log.info(
+            f"Tracking: new={len(diff.new)} changed={len(diff.changed)} "
+            f"expired={len(diff.expired)} total={diff.total_tracked}"
+        )
 
-        await send_scholarship_email(scholarship_items, diagnostics, health)
+        # ---- email ---------------------------------------------------------
+        if selected == (SCHOLARSHIPS,) and SCHOLARSHIPS in selected:
+            from .emailer import send_scholarship_email
 
-        Actor.log.info("Scholarship email sent successfully.")
+            await send_scholarship_email(scholarship_items, diagnostics, health)
+            Actor.log.info("Scholarship email sent successfully.")
+        else:
+            from .opportunity_digest import send_opportunity_digest
 
-        Actor.log.info("Master Scholarship Hunter finished successfully.")
+            await send_opportunity_digest(
+                scholarships=scholarship_items,
+                run=run,
+                tracking_state=state,
+                tracking_diff=diff,
+            )
+            Actor.log.info("Opportunity Hunter digest sent successfully.")
+
+        Actor.log.info("Opportunity Hunter finished successfully.")
 
 
 if __name__ == "__main__":

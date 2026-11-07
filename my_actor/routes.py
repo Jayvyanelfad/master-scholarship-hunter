@@ -11,6 +11,7 @@ from apify import Actor
 from crawlee.crawlers import BeautifulSoupCrawlingContext
 from crawlee.router import Router
 
+from .opportunity_bridge import attach_normalized_opportunity
 from .pipeline import HealthTracker, RecordStore, assemble_record, find_adapter_for_url
 from .profile_rules import STUDENT_PROFILE, analyze_degree, analyze_destination, evaluate_scholarship
 from .source_adapters import build_adapters
@@ -236,6 +237,9 @@ def _store_evaluated(
         verification_timestamp=_now() if verification_status == "verified" else "",
     )
     key = dedup_key(candidate.title, display.get("provider", ""), display.get("destination", ""), official_url if verification_status == "verified" else "", candidate.discovery_url)
+    # The normalized, category-aware view is attached alongside the legacy
+    # record so existing consumers keep working unchanged.
+    attach_normalized_opportunity(record)
     outcome = _store.store(key, record)
     if outcome in {"inserted", "upgraded"}:
         _stored_per_source[source_id] = _stored_per_source.get(source_id, 0) + 1

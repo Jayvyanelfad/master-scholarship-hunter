@@ -1,42 +1,61 @@
 {
   "$schema": "https://apify.com/schemas/v1/input.ide.json",
-  "title": "Master Scholarship Hunter",
-  "description": "Broad multi-source scholarship discovery with official-source verification for a fixed Beninese Master's computing profile.",
+  "title": "Opportunity Hunter",
+  "description": "Multi-category opportunity discovery and matching for a fixed Beninese computing student living in India: fully funded Master's scholarships, paid remote technology work, saxophone and creative opportunities, and English/French international programmes.",
   "type": "object",
   "schemaVersion": 1,
   "properties": {
-    "start_urls": {
-      "title": "Additional start URLs",
+    "engines": {
+      "title": "Engines to run",
       "type": "array",
-      "description": "Optional official programme or supported discovery listing URLs. Entries may be URL strings or {url} objects.",
+      "description": "Which independent engines to run. 'scholarships' keeps the existing strict scholarship crawl; 'technology', 'music' and 'languages' run their own discovery and rules. Use [\"all\"] to run everything.",
+      "prefill": ["scholarships"],
+      "editor": "stringList",
+      "items": {
+        "type": "string",
+        "enum": ["scholarships", "technology", "music", "languages", "all"]
+      }
+    },
+    "start_urls": {
+      "title": "Additional scholarship start URLs",
+      "type": "array",
+      "description": "Optional official programme or supported discovery listing URLs for the scholarship engine. Entries may be URL strings or {url} objects.",
       "prefill": [{"url": "https://www.wemakescholars.com/Masters-scholarships-in-computer-sciences-and-information-technology-to-study-abroad"}],
       "editor": "requestListSources"
     },
     "sources": {
-      "title": "Discovery sources",
+      "title": "Scholarship discovery sources",
       "type": "array",
-      "description": "Source ids to crawl (for example wemakescholars, erasmus_mundus, daad, vlir_uos, chevening, goi_ies, mext, mastercard_foundation). Use [\"all\"] for every known source. When omitted, all enabled production sources are used.",
+      "description": "Scholarship source ids to crawl (for example wemakescholars, erasmus_mundus, daad, vlir_uos, chevening, goi_ies, mext, mastercard_foundation). Use [\"all\"] for every known source. When omitted, all enabled production sources are used.",
       "prefill": ["wemakescholars", "erasmus_mundus", "daad", "vlir_uos", "chevening", "goi_ies", "mext", "mastercard_foundation"],
       "editor": "stringList"
     },
     "max_results_per_source": {
-      "title": "Maximum records per source",
+      "title": "Maximum scholarship records per source",
       "type": "integer",
-      "description": "Bounded discovery cap applied separately to each source.",
+      "description": "Bounded discovery cap applied separately to each scholarship source.",
       "default": 50,
       "minimum": 1,
       "maximum": 200
     },
+    "max_records_per_engine": {
+      "title": "Maximum records per opportunity source",
+      "type": "integer",
+      "description": "Bounded cap applied to each technology, music and language source. Lower values keep runs fast and polite.",
+      "default": 25,
+      "minimum": 1,
+      "maximum": 100
+    },
     "verify_official": {
-      "title": "Verify against official pages",
+      "title": "Verify scholarships against official pages",
       "type": "boolean",
-      "description": "Follow official programme/application links and merge official evidence. Disable only for debugging discovery.",
+      "description": "Follow official scholarship programme/application links and merge official evidence. Disable only for debugging discovery.",
       "default": true
     },
     "max_requests_per_crawl": {
-      "title": "Maximum pages per run",
+      "title": "Maximum scholarship pages per run",
       "type": "integer",
-      "description": "Safety limit for discovery and verification pages. Must cover all discovery plus official verification requests (about 200 for the default 15-source run); the run logs whether the limit truncated the research set.",
+      "description": "Safety limit for scholarship discovery and verification pages. Must cover all discovery plus official verification requests; the run logs whether the limit truncated the research set.",
       "default": 300,
       "minimum": 1,
       "maximum": 1000

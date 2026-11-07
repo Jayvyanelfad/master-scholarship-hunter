@@ -1,6 +1,10 @@
 .mise.toml
 .nvim.lua
+# Apify local storage
 storage
+
+# Visual Studio workspace files (not source)
+.vs/
 
 # The rest is copied from https://github.com/github/gitignore/blob/main/Python.gitignore
 

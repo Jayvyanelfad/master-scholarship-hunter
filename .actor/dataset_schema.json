@@ -190,7 +190,7 @@
       },
       "match_status": {
         "type": "string",
-        "description": "strong_match, possible_match, or rejected."
+        "description": "strong_match, possible_match, needs_verification, or rejected."
       },
       "match_score": {
         "type": "integer",
@@ -219,6 +219,93 @@
       "profile_rule": {
         "type": "string",
         "description": "Applied fixed profile rule."
+      },
+      "opportunity": {
+        "type": "object",
+        "description": "Normalized, category-aware opportunity view. Present alongside every legacy field; its match_status never overstates the legacy record.",
+        "properties": {
+          "identifier": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "organization": {
+            "type": "string"
+          },
+          "official_url": {
+            "type": "string"
+          },
+          "discovery_url": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "work_arrangement": {
+            "type": "string"
+          },
+          "compensation_or_support": {
+            "type": "string"
+          },
+          "application_deadline": {
+            "type": "string"
+          },
+          "eligibility_requirements": {
+            "type": "array"
+          },
+          "evidence": {
+            "type": "array"
+          },
+          "match_status": {
+            "type": "string"
+          },
+          "match_reasons": {
+            "type": "array"
+          },
+          "missing_evidence": {
+            "type": "array"
+          },
+          "unresolved_notes": {
+            "type": "array"
+          },
+          "last_verified_at": {
+            "type": "string"
+          },
+          "category_details": {
+            "type": "object"
+          }
+        }
+      },
+      "opportunity_error": {
+        "type": "string",
+        "description": "Why a normalized opportunity view could not be produced for this record."
+      },
+      "engine": {
+        "type": "string",
+        "description": "Engine that produced a non-scholarship record (technology, music, language)."
+      },
+      "organization": {
+        "type": "string",
+        "description": "Employer, festival, funder or programme organisation for a non-scholarship record."
+      },
+      "location": {
+        "type": "string",
+        "description": "Location as published by a non-scholarship source."
+      },
+      "application_deadline": {
+        "type": "string",
+        "description": "Application deadline for a non-scholarship record (ISO 8601, empty when not stated)."
+      },
+      "gates": {
+        "type": "array",
+        "description": "Per-gate audit trail for a non-scholarship opportunity: name, status and explanation."
       }
     }
   },
@@ -265,6 +352,45 @@
           },
           "url": {
             "label": "Source",
+            "format": "link"
+          }
+        }
+      }
+    },
+    "opportunities": {
+      "title": "Matched opportunities",
+      "transformation": {
+        "fields": ["engine", "title", "organization", "match_status", "location", "application_deadline", "official_url"]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "engine": {
+            "label": "Engine",
+            "format": "text"
+          },
+          "title": {
+            "label": "Title",
+            "format": "text"
+          },
+          "organization": {
+            "label": "Organization",
+            "format": "text"
+          },
+          "match_status": {
+            "label": "Match",
+            "format": "text"
+          },
+          "location": {
+            "label": "Location",
+            "format": "text"
+          },
+          "application_deadline": {
+            "label": "Deadline",
+            "format": "text"
+          },
+          "official_url": {
+            "label": "Link",
             "format": "link"
           }
         }

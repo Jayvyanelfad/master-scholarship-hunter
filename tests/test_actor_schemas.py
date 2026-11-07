@@ -57,6 +57,16 @@ class DatasetSchemaTests(unittest.TestCase):
         title = load("dataset_schema.json")["fields"]["properties"]["title"]
         self.assertEqual(title["type"], "string")
 
+    def test_normalized_opportunity_declares_nested_fields(self):
+        opportunity = load("dataset_schema.json")["fields"]["properties"]["opportunity"]
+        nested_properties = opportunity["properties"]
+        for name in (
+            "title", "organization", "official_url", "application_deadline",
+            "match_status", "category_details",
+        ):
+            self.assertIn(name, nested_properties)
+            self.assertIsInstance(nested_properties[name]["type"], str)
+
     def test_views_reference_only_defined_fields(self):
         doc = load("dataset_schema.json")
         properties = doc["fields"]["properties"]

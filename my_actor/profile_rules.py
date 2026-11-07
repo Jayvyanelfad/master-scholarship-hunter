@@ -6,13 +6,11 @@ import re
 from datetime import date, datetime
 from typing import Any
 
-STUDENT_PROFILE = {
-    "nationality": "Benin", "current_country": "India", "current_study_location": "India",
-    "degree": "Master", "field": "Computer Science / IT / AI",
-    "cgpa": 6.0, "cgpa_scale": 10.0, "expected_btech_completion": "2027-06",
-    "preferred_destinations": ["Germany", "France", "Netherlands", "Belgium", "Finland", "Sweden", "Norway", "Denmark", "United Kingdom", "Ireland", "Canada", "Australia", "Austria", "Switzerland", "Luxembourg", "Japan", "Singapore"],
-    "full_funding_only": True,
-}
+from .applicant_profile import APPLICANT_PROFILE
+
+# Keep this public dictionary for all existing scholarship pipeline consumers.
+# Its values now originate from the centralized, immutable applicant profile.
+STUDENT_PROFILE = APPLICANT_PROFILE.legacy_scholarship_profile()
 TARGET_COUNTRIES = {country.lower() for country in STUDENT_PROFILE["preferred_destinations"]}
 DIRECT_FIELD_TERMS = ("computer science", "computer sciences", "information technology", "information systems", "software engineering", "computer engineering", "informatics", "computing", "artificial intelligence", "machine learning", "deep learning", "generative ai", "agentic ai", "ai engineering", "intelligent systems", "natural language processing", "nlp", "computer vision", "robotics", "autonomous systems", "data science", "data engineering", "big data")
 RELATED_FIELD_TERMS = ("cyber security", "cybersecurity", "information security", "cloud computing", "distributed systems", "computational science", "data analytics", "electrical and computer engineering")
