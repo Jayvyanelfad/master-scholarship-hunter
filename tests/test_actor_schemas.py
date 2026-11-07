@@ -90,6 +90,11 @@ class DatasetSchemaTests(unittest.TestCase):
             self.assertIn("type", definition, name)
             self.assertIn("description", definition, name)
 
+    def test_email_delivery_is_opt_in(self):
+        definition = load("input_schema.json")["properties"]["send_email"]
+        self.assertEqual(definition["type"], "boolean")
+        self.assertFalse(definition["default"])
+
 
 if __name__ == "__main__":
     unittest.main()

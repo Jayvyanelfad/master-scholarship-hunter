@@ -52,6 +52,12 @@
       "description": "Follow official scholarship programme/application links and merge official evidence. Disable only for debugging discovery.",
       "default": true
     },
+    "send_email": {
+      "title": "Send email digest",
+      "type": "boolean",
+      "description": "Send the email digest after a successful run. Keep disabled until the Gmail settings and recipient have been verified.",
+      "default": false
+    },
     "max_requests_per_crawl": {
       "title": "Maximum scholarship pages per run",
       "type": "integer",

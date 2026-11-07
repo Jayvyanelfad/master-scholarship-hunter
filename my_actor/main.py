@@ -230,6 +230,7 @@ async def main() -> None:
         Actor.on(Event.ABORTING, on_aborting)
 
         actor_input = await Actor.get_input() or {}
+        send_email = actor_input.get("send_email", False) is True
 
         selection = _as_list(actor_input.get("engines"))
         if not selection:
@@ -312,7 +313,9 @@ async def main() -> None:
         )
 
         # ---- email ---------------------------------------------------------
-        if selected == (SCHOLARSHIPS,) and SCHOLARSHIPS in selected:
+        if not send_email:
+            Actor.log.info("Email delivery disabled for this run; dataset output is preserved.")
+        elif selected == (SCHOLARSHIPS,) and SCHOLARSHIPS in selected:
             from .emailer import send_scholarship_email
 
             await send_scholarship_email(scholarship_items, diagnostics, health)
