@@ -52,11 +52,51 @@
       "description": "Follow official scholarship programme/application links and merge official evidence. Disable only for debugging discovery.",
       "default": true
     },
+    "search_provider": {
+      "title": "Search discovery provider",
+      "type": "string",
+      "description": "Optional permitted API-based discovery. Select brave only after adding the BRAVE_SEARCH_API_KEY Actor secret; no search-result HTML is scraped.",
+      "default": "none",
+      "editor": "select",
+      "enum": ["none", "brave"]
+    },
+    "search_query_limit": {
+      "title": "Search query limit",
+      "type": "integer",
+      "description": "Maximum varied official-search queries per run when Brave Search is enabled.",
+      "default": 24,
+      "minimum": 1,
+      "maximum": 100
+    },
+    "search_results_per_query": {
+      "title": "Search results per query",
+      "type": "integer",
+      "description": "Maximum discovery leads retained from each permitted API query.",
+      "default": 5,
+      "minimum": 1,
+      "maximum": 20
+    },
     "send_email": {
       "title": "Send email digest",
       "type": "boolean",
       "description": "Send the email digest after a successful run. Keep disabled until the Gmail settings and recipient have been verified.",
       "default": false
+    },
+    "email_digest_days": {
+      "title": "Quiet digest interval (days)",
+      "type": "integer",
+      "description": "For unchanged promising leads, send a coverage digest no more often than this interval. Empty results are never emailed solely because a run occurred.",
+      "default": 7,
+      "minimum": 1,
+      "maximum": 30
+    },
+    "deadline_alert_days": {
+      "title": "Deadline alert window (days)",
+      "type": "integer",
+      "description": "Alert again when a non-expired promising or verified scholarship deadline falls within this many days.",
+      "default": 21,
+      "minimum": 1,
+      "maximum": 90
     },
     "max_requests_per_crawl": {
       "title": "Maximum scholarship pages per run",

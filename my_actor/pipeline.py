@@ -355,7 +355,7 @@ def assemble_record(
     verification_timestamp: str,
 ) -> dict[str, object]:
     """Assemble one dataset record from evaluated evidence plus provenance."""
-    return {
+    record = {
         "record_type": "scholarship",
         "title": title or "Unknown scholarship",
         "url": official_url or discovery_url,
@@ -383,3 +383,8 @@ def assemble_record(
         "student_profile": student_profile,
         **evaluated,
     }
+    # Preserve every lead through a visible lifecycle state.  This happens
+    # after strict evaluation, so it cannot turn a partial award into a match.
+    from .candidate_lifecycle import attach_candidate_lifecycle
+
+    return attach_candidate_lifecycle(record)

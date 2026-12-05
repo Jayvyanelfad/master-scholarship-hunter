@@ -10,13 +10,17 @@ from __future__ import annotations
 
 import asyncio
 import json
+from urllib.parse import urlparse
 
 from apify import Actor, Event
 from crawlee.crawlers import BeautifulSoupCrawler
 
 from .opportunity_adapters import build_opportunity_adapters
 from .opportunity_discovery import OpportunityDiscoverer
-from .opportunity_tracking import KeyValueTrackingRepository, update_state
+from .opportunity_tracking import (
+    KeyValueTrackingRepository, mark_reported, scholarship_notification_ids,
+    update_source_health, update_state,
+)
 from .pipeline import build_limit_diagnostic, plan_run, rejection_breakdown
 from .routes import router
 from .routes import configure_routing
@@ -28,6 +32,7 @@ from .routes import reset_deduplication
 from .runner import DISCOVERY_ENGINES, SCHOLARSHIPS, run_engines, select_engines
 from .source_adapters import build_adapters
 from .sources import status_table
+from .search_discovery import discover_with_brave
 
 DEFAULT_START_URL = (
     "https://www.wemakescholars.com/"
@@ -98,13 +103,34 @@ async def _run_scholarship_crawl(actor_input: dict) -> tuple[list[dict], dict, d
 
     user_start_urls = list(dict.fromkeys(user_start_urls))
 
+    adapters = build_adapters()
+    search_report = None
+    if str(actor_input.get("search_provider", "none")).strip().lower() == "brave":
+        try:
+            search_report = discover_with_brave(
+                max_queries=int(actor_input.get("search_query_limit", 24)),
+                results_per_query=int(actor_input.get("search_results_per_query", 5)),
+            )
+            # Search is only a lead generator.  Limit crawler input to a
+            # known official adapter domain; all other leads are retained in
+            # diagnostics for later adapter/official verification work.
+            official_domains = tuple(domain for adapter in adapters for domain in adapter.official_domains)
+            approved = [lead.url for lead in search_report.candidates if any(
+                (urlparse(lead.url).hostname or "").lower().endswith(domain.lower())
+                for domain in official_domains
+            )]
+            user_start_urls.extend(approved)
+            Actor.log.info("Search discovery: " + json.dumps(search_report.as_dict()))
+        except Exception as error:
+            Actor.log.warning(f"Search discovery failed without stopping official sources: {error}")
+
     # The source registry is authoritative: by default every enabled adapter is
     # scheduled. User Start URLs are additional legacy inputs; they never
     # suppress registry-driven discovery.
     plan = plan_run(
         sources_input=raw_sources if isinstance(raw_sources, list) else None,
         user_start_urls=user_start_urls,
-        adapters=build_adapters(),
+        adapters=adapters,
     )
     configure_routing(
         source_ids=plan.active_ids,
@@ -176,6 +202,10 @@ async def _run_scholarship_crawl(actor_input: dict) -> tuple[list[dict], dict, d
     dataset_data = await dataset.get_data()
     scholarship_items = list(dataset_data.items)
     health = get_source_health()
+    # A source that received no handler still belongs in the report: a zero is
+    # materially different from a silently missing source.
+    for source_id in plan.active_ids:
+        health.setdefault(source_id, {"display_name": source_id, "discovered": 0, "official_fetched": 0, "verified": 0, "possible": 0, "strong_matches": 0, "rejected": 0, "errors": 0, "pages_seen": 0, "note": "No records returned."})
 
     reasons = rejection_breakdown(scholarship_items)
     diagnostics = {
@@ -190,6 +220,12 @@ async def _run_scholarship_crawl(actor_input: dict) -> tuple[list[dict], dict, d
         "strong_matches": sum(item.get("match_status") == "strong_match" for item in scholarship_items),
         "official_pages_checked": sum(entry.get("official_fetched", 0) for entry in health.values()),
         "source_errors": sum(entry.get("errors", 0) for entry in health.values()),
+        "sources_configured": len(adapters),
+        "sources_attempted": len(plan.active_ids),
+        "sources_successful": sum(1 for entry in health.values() if not entry.get("errors", 0) and entry.get("pages_seen", 0)),
+        "sources_failed": sum(1 for entry in health.values() if entry.get("errors", 0)),
+        "sources_zero_records": sum(1 for entry in health.values() if not entry.get("errors", 0) and not entry.get("discovered", 0)),
+        "candidates_deduplicated": max(0, sum(entry.get("discovered", 0) for entry in health.values()) - len(scholarship_items)),
         "discovery_pages_seen": sum(entry.get("pages_seen", 0) for entry in health.values()),
         "candidate_records_discovered": sum(entry.get("stored", 0) for entry in health.values()),
         "junk_pages_skipped": sum(entry.get("junk_skipped", 0) for entry in health.values()),
@@ -197,6 +233,9 @@ async def _run_scholarship_crawl(actor_input: dict) -> tuple[list[dict], dict, d
         "requests_scheduled": crawling["requests_scheduled"],
         "requests_completed": crawling["requests_completed"],
         "request_limit_reached": crawling["request_limit_reached"],
+        "search_provider": search_report.provider if search_report else "not_configured",
+        "search_candidates": len(search_report.candidates) if search_report else 0,
+        "search_error": search_report.error if search_report else "",
         **{f"reason_{key}": value for key, value in reasons.items()},
     }
     Actor.log.info(
@@ -302,9 +341,11 @@ async def main() -> None:
             if isinstance(item.get("opportunity"), dict)
         )
         state, diff = update_state(state, tracked)
+        update_source_health(state, health)
         try:
             await repository.save(state)
             await Actor.set_value("opportunity-tracking-diff", diff.as_dict())
+            await Actor.set_value("source-health-history", state.get("source_health_history", {}))
         except Exception as error:
             Actor.log.warning(f"Could not persist tracking state: {error}")
         Actor.log.info(
@@ -317,9 +358,21 @@ async def main() -> None:
             Actor.log.info("Email delivery disabled for this run; dataset output is preserved.")
         elif selected == (SCHOLARSHIPS,) and SCHOLARSHIPS in selected:
             from .emailer import send_scholarship_email
-
-            await send_scholarship_email(scholarship_items, diagnostics, health)
-            Actor.log.info("Scholarship email sent successfully.")
+            try:
+                digest_days = int(actor_input.get("email_digest_days", 7))
+                deadline_days = int(actor_input.get("deadline_alert_days", 21))
+            except (TypeError, ValueError):
+                digest_days, deadline_days = 7, 21
+            notification_ids = scholarship_notification_ids(
+                state, diff, digest_days=max(1, digest_days), deadline_days=max(1, deadline_days)
+            )
+            if not notification_ids:
+                Actor.log.info("Scholarship email suppressed: no new, changed, approaching-deadline, or digest-eligible lead.")
+            else:
+                await send_scholarship_email(scholarship_items, diagnostics, health)
+                mark_reported(state, notification_ids)
+                await repository.save(state)
+                Actor.log.info(f"Scholarship email sent successfully for {len(notification_ids)} tracked lead(s).")
         else:
             from .opportunity_digest import send_opportunity_digest
 

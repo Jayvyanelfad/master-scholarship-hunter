@@ -87,7 +87,30 @@ class TrackingDiff:
 
 
 def empty_state() -> dict[str, Any]:
-    return {"version": STATE_VERSION, "opportunities": {}}
+    return {"version": STATE_VERSION, "opportunities": {}, "source_health_history": {}}
+
+
+def update_source_health(
+    state: dict[str, Any], health: dict[str, Any], *, now: datetime | None = None
+) -> dict[str, Any]:
+    """Persist compact per-source run facts for transparent incremental runs."""
+    moment = now or _utc_now()
+    history = state.setdefault("source_health_history", {})
+    for source_id, entry in health.items():
+        if not isinstance(entry, dict):
+            continue
+        errors = int(entry.get("errors", 0) or 0)
+        record = history.setdefault(source_id, {"runs": 0, "failures": 0})
+        record.update({
+            "last_attempted_at": _iso(moment),
+            "last_successful_fetch": _iso(moment) if not errors else record.get("last_successful_fetch", ""),
+            "last_discovery_count": int(entry.get("discovered", 0) or 0),
+            "last_failure_reason": str(entry.get("note", "")) if errors else "",
+            "source_health": "failed" if errors else "healthy",
+            "runs": int(record.get("runs", 0)) + 1,
+            "failures": int(record.get("failures", 0)) + (1 if errors else 0),
+        })
+    return state
 
 
 def update_state(
@@ -193,6 +216,32 @@ def reportable_entries(
         for entry in state.get("opportunities", {}).values()
         if needs_report(entry, now=moment, quiet_days=quiet_days)
     ]
+
+
+def scholarship_notification_ids(
+    state: dict[str, Any], diff: TrackingDiff, *, now: datetime | None = None,
+    digest_days: int = 7, deadline_days: int = 21,
+) -> tuple[str, ...]:
+    """Return actionable scholarship IDs; never trigger an empty-result email.
+
+    New/changed non-rejected leads are immediate.  Quiet unchanged leads are
+    only included in the configured digest, while deadlines approaching within
+    ``deadline_days`` are surfaced even between digests.
+    """
+    moment = now or _utc_now()
+    changed = set(diff.new) | set(diff.changed_ids())
+    selected: list[str] = []
+    for identifier, entry in state.get("opportunities", {}).items():
+        opportunity = entry.get("opportunity", {})
+        if str(opportunity.get("category", "")) != "masters_scholarship":
+            continue
+        if str(opportunity.get("match_status", "")).lower() == "rejected" or entry.get("expired"):
+            continue
+        deadline = _parse(opportunity.get("application_deadline"))
+        approaching = bool(deadline and moment <= deadline <= moment + timedelta(days=deadline_days))
+        if identifier in changed or approaching or needs_report(entry, now=moment, quiet_days=digest_days):
+            selected.append(identifier)
+    return tuple(selected)
 
 
 def mark_reported(

@@ -60,6 +60,14 @@
         "type": "string",
         "description": "verified, partially_verified, or unverified."
       },
+      "candidate_status": {
+        "type": "string",
+        "description": "Retention lifecycle: discovered/potentially_relevant, a needs_* verification state, official_verification_pending, verified_eligible, ineligible, or expired."
+      },
+      "evidence_urls": {
+        "type": "array",
+        "description": "Canonical discovery and official evidence URLs retained for follow-up."
+      },
       "provider": {
         "type": "string",
         "description": "Exact structured scholarship provider."

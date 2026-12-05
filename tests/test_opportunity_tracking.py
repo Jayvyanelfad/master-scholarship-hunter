@@ -10,6 +10,7 @@ from my_actor.opportunity_tracking import (
     mark_reported,
     needs_report,
     reportable_entries,
+    scholarship_notification_ids,
     update_state,
 )
 
@@ -155,6 +156,15 @@ class ReportingTests(unittest.TestCase):
         state, _ = update_state(None, [opportunity()], now=NOW)
         state = mark_reported(state, ["technology:abc"], now=NOW)
         self.assertEqual(state["opportunities"]["technology:abc"]["pending_changes"], [])
+
+    def test_no_empty_scholarship_digest_is_triggered(self):
+        state, diff = update_state(None, [], now=NOW)
+        self.assertEqual(scholarship_notification_ids(state, diff, now=NOW), ())
+
+    def test_new_promising_scholarship_is_not_suppressed(self):
+        scholarship = opportunity(identifier="scholarship:one", category="masters_scholarship", match_status="possible_match")
+        state, diff = update_state(None, [scholarship], now=NOW)
+        self.assertEqual(scholarship_notification_ids(state, diff, now=NOW), ("scholarship:one",))
 
 
 class RepositoryTests(unittest.IsolatedAsyncioTestCase):

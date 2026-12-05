@@ -11,6 +11,18 @@ Opportunity Hunter is an evidence-first platform being evolved from Master Schol
 
 Only the Master's scholarship engine performs discovery in this phase. The other categories have deliberately not been given placeholder crawlers or synthetic results.
 
+### Global discovery and verification
+
+The scholarship engine combines an expandable registry of official government, university, and institutional adapters with reputable discovery sources. Current coverage includes Erasmus Mundus, DAAD, VLIR-UOS, Chevening, MEXT, Mastercard Foundation, Government of Ireland, Swedish Institute, Study in Finland, Study in Norway, Swiss Government Excellence, OeAD/Austria, Australia Awards, and WeMakeScholars. Sources that cannot be fetched reliably are listed as disabled with their reason rather than silently dropped.
+
+Every listing is only a lead. The Actor preserves it with a lifecycle status (`official_verification_pending`, `needs_nationality_verification`, `needs_funding_verification`, `needs_degree_verification`, `needs_deadline_verification`, `potentially_relevant`, `verified_eligible`, `ineligible`, or `expired`) and follows official programme/application evidence before it can become a strict match. Full funding always means both tuition and living support are verified; citizenship and residence are evaluated separately.
+
+For newly announced calls, set `search_provider` to `brave` and add the `BRAVE_SEARCH_API_KEY` Actor secret. This uses Brave's permitted JSON Search API with varied country/field/2027 queries; it never scrapes search-engine HTML. API results are leads only, and only results on registered official domains may enter the crawler. Without the secret the run continues with a visible skipped-search diagnostic.
+
+Each run stores source health history and reports configured, attempted, successful, failed, and zero-record sources; pages searched; candidates discovered and deduplicated; official verifications; rejections; and whether request limits truncated coverage. A zero strict-match result is therefore diagnostic evidence, not a claim that no scholarships exist.
+
+Email is event-driven: new or changed promising/verified leads and approaching deadlines send immediately. Unchanged leads only appear at the configurable `email_digest_days` interval. Runs with no actionable lead do not send repetitive empty-result mail.
+
 Powered by Python, Apify, Crawlee, and BeautifulSoup, it searches scholarship databases, university websites, government programmes, and official funding portals.
 
 Unlike basic aggregators, it does not simply collect titles and label them as opportunities. Every future engine will use source-backed evidence, retain unknowns as unknowns, and record why an item matched, was rejected, or still needs verification.
