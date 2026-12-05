@@ -5,8 +5,8 @@ from my_actor.search_discovery import build_queries, discover_with_brave
 
 class SearchDiscoveryTests(unittest.TestCase):
     def test_query_generation_is_varied_and_bounded(self):
-        queries = build_queries(limit=12)
-        self.assertEqual(len(queries), 12)
+        queries = build_queries(limit=100)
+        self.assertEqual(len(queries), 100)
         self.assertTrue(any("Benin" in query for query in queries))
         self.assertTrue(any("Germany" in query for query in queries))
         self.assertTrue(any("Data Science" in query for query in queries))

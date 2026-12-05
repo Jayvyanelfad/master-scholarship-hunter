@@ -46,17 +46,17 @@ class StrictGateTests(unittest.TestCase):
 
     def test_colorado_partial_usa_is_rejected(self):
         result = from_fixture("bad_colorado.html")
-        self.assertEqual(result["destination_match"], "excluded")
+        self.assertEqual(result["destination_match"], "eligible")
         self.assertEqual(result["match_status"], "rejected")
 
-    def test_usa_fully_funded_cs_is_rejected_on_destination(self):
+    def test_usa_fully_funded_cs_benin_can_be_strong(self):
         result = from_fixture(
             "official_valid.html", destination="USA",
             funding="Tuition fees and monthly living stipend",
         )
         self.assertEqual(result["funding_status"], "verified_full")
-        self.assertEqual(result["destination_match"], "excluded")
-        self.assertEqual(result["match_status"], "rejected")
+        self.assertEqual(result["destination_match"], "eligible")
+        self.assertEqual(result["match_status"], "strong_match")
 
     def test_germany_fully_funded_cs_benin_can_be_strong(self):
         result = from_fixture("official_valid.html")

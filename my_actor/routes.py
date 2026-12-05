@@ -49,9 +49,11 @@ _pending_by_official_url: dict[str, list["PendingDiscovery"]] = {}
 _enqueued_source: dict[str, str] = {}
 
 
-def configure_routing(*, source_ids: list[str] | None = None, max_per_source: int = 50, verify_official: bool = True) -> list[str]:
+def configure_routing(*, source_ids: list[str] | None = None, max_per_source: int = 50, verify_official: bool = True, adapters: list[SourceAdapter] | None = None) -> list[str]:
     """Select active adapters for a run. Returns the active source ids."""
-    global _ACTIVE_ADAPTERS, _MAX_PER_SOURCE, _VERIFY_OFFICIAL
+    global _ALL_ADAPTERS, _ACTIVE_ADAPTERS, _MAX_PER_SOURCE, _VERIFY_OFFICIAL
+    if adapters is not None:
+        _ALL_ADAPTERS = list(adapters)
     _MAX_PER_SOURCE = max(1, int(max_per_source))
     _VERIFY_OFFICIAL = bool(verify_official)
     if not source_ids:
@@ -423,7 +425,7 @@ async def adapter_detail_handler(context: BeautifulSoupCrawlingContext) -> None:
         _store_evaluated(
             source_id=adapter.source_id, source_name=adapter.display_name, candidate=candidate,
             official_url="", official_fields={}, verification_status="unverified",
-            official_source_domain="", official_source_type="",
+            official_source_domain="", official_source_type=adapter.source_type,
         )
     # Follow-ups were explicitly selected by the adapter's own policy
     # (partner routes, programme pages); the shared gate still rejects any

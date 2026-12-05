@@ -160,6 +160,7 @@ _SCHOLARSHIP_DESTINATIONS = (
     "Germany", "France", "Netherlands", "Belgium", "Finland", "Sweden",
     "Norway", "Denmark", "United Kingdom", "Ireland", "Canada", "Australia",
     "Austria", "Switzerland", "Luxembourg", "Japan", "Singapore",
+    "United States", "China", "Italy", "Spain", "Portugal", "South Korea",
 )
 
 

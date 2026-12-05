@@ -76,6 +76,22 @@
       "minimum": 1,
       "maximum": 20
     },
+    "dynamic_search_lead_limit": {
+      "title": "Dynamic institutional search-lead limit",
+      "type": "integer",
+      "description": "Maximum safe new university or institutional domains/pages to inspect from API search results. These remain unverified leads until corroborated by official evidence.",
+      "default": 20,
+      "minimum": 1,
+      "maximum": 100
+    },
+    "dynamic_per_domain_limit": {
+      "title": "Dynamic pages per domain",
+      "type": "integer",
+      "description": "Safety cap for search-discovered pages on any one new domain.",
+      "default": 2,
+      "minimum": 1,
+      "maximum": 10
+    },
     "send_email": {
       "title": "Send email digest",
       "type": "boolean",

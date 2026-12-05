@@ -1,6 +1,6 @@
 import unittest
 
-from my_actor.candidate_lifecycle import candidate_status
+from my_actor.candidate_lifecycle import attach_candidate_lifecycle, candidate_status
 
 
 class CandidateLifecycleTests(unittest.TestCase):
@@ -13,6 +13,11 @@ class CandidateLifecycleTests(unittest.TestCase):
 
     def test_strict_match_is_verified_eligible(self):
         self.assertEqual(candidate_status({"match_status": "strong_match"}), "verified_eligible")
+
+    def test_funding_and_closed_categories_are_explicit(self):
+        record = attach_candidate_lifecycle({"funding_status": "verified_full", "deadline_state": "expired"})
+        self.assertEqual(record["funding_classification"], "fully_funded")
+        self.assertEqual(record["freshness_status"], "closed")
 
 
 if __name__ == "__main__":

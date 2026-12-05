@@ -34,6 +34,7 @@ FIELD_LABELS = {
     "cgpa": ("Minimum CGPA", "Minimum GPA", "CGPA requirement", "GPA requirement"),
     "provider": ("Provider", "Scholarship provider"),
     "application_location": ("Application location", "Residency requirement", "Applicant requirements", "Eligibility criteria"),
+    "admissions": ("Admission requirements", "English language requirements", "Entry requirements", "Application requirements"),
 }
 
 # Currency words mapped to codes so prose such as "1,400 euros per month"

@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-from urllib.parse import urlparse
 
 from apify import Actor, Event
 from crawlee.crawlers import BeautifulSoupCrawler
@@ -33,6 +32,7 @@ from .runner import DISCOVERY_ENGINES, SCHOLARSHIPS, run_engines, select_engines
 from .source_adapters import build_adapters
 from .sources import status_table
 from .search_discovery import discover_with_brave
+from .dynamic_discovery import build_dynamic_adapters
 
 DEFAULT_START_URL = (
     "https://www.wemakescholars.com/"
@@ -105,21 +105,21 @@ async def _run_scholarship_crawl(actor_input: dict) -> tuple[list[dict], dict, d
 
     adapters = build_adapters()
     search_report = None
+    dynamic_source_ids: list[str] = []
     if str(actor_input.get("search_provider", "none")).strip().lower() == "brave":
         try:
             search_report = discover_with_brave(
                 max_queries=int(actor_input.get("search_query_limit", 24)),
                 results_per_query=int(actor_input.get("search_results_per_query", 5)),
             )
-            # Search is only a lead generator.  Limit crawler input to a
-            # known official adapter domain; all other leads are retained in
-            # diagnostics for later adapter/official verification work.
-            official_domains = tuple(domain for adapter in adapters for domain in adapter.official_domains)
-            approved = [lead.url for lead in search_report.candidates if any(
-                (urlparse(lead.url).hostname or "").lower().endswith(domain.lower())
-                for domain in official_domains
-            )]
-            user_start_urls.extend(approved)
+            dynamic = build_dynamic_adapters(
+                search_report.candidates,
+                limit=int(actor_input.get("dynamic_search_lead_limit", 20)),
+                per_domain=int(actor_input.get("dynamic_per_domain_limit", 2)),
+            )
+            adapters.extend(dynamic)
+            dynamic_source_ids = [adapter.source_id for adapter in dynamic]
+            user_start_urls.extend(adapter.discovery_urls[0] for adapter in dynamic)
             Actor.log.info("Search discovery: " + json.dumps(search_report.as_dict()))
         except Exception as error:
             Actor.log.warning(f"Search discovery failed without stopping official sources: {error}")
@@ -127,8 +127,11 @@ async def _run_scholarship_crawl(actor_input: dict) -> tuple[list[dict], dict, d
     # The source registry is authoritative: by default every enabled adapter is
     # scheduled. User Start URLs are additional legacy inputs; they never
     # suppress registry-driven discovery.
+    selected_sources = raw_sources if isinstance(raw_sources, list) else None
+    if selected_sources is not None and dynamic_source_ids:
+        selected_sources = [*selected_sources, *dynamic_source_ids]
     plan = plan_run(
-        sources_input=raw_sources if isinstance(raw_sources, list) else None,
+        sources_input=selected_sources,
         user_start_urls=user_start_urls,
         adapters=adapters,
     )
@@ -136,6 +139,7 @@ async def _run_scholarship_crawl(actor_input: dict) -> tuple[list[dict], dict, d
         source_ids=plan.active_ids,
         max_per_source=max_per_source,
         verify_official=bool(verify_official),
+        adapters=adapters,
     )
 
     Actor.log.info(f"Configured start URLs: {len(user_start_urls)}")

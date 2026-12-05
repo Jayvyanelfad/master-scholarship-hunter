@@ -93,7 +93,7 @@ class OfficialVerificationPipelineTests(unittest.TestCase):
         official, _ = fixture("official_valid.html")
         official["destination"] = "USA"
         result = evaluate_official(official)
-        self.assertEqual(result["destination_match"], "excluded")
+        self.assertEqual(result["destination_match"], "eligible")
 
     def test_no_qualified_official_link_stays_unverified(self):
         self.assertIsNone(select_official_url(WMS_URL, "Example University", [LinkCandidate("https://www.facebook.com/example", "Official website")]))

@@ -28,10 +28,37 @@ def candidate_status(record: dict[str, object]) -> str:
 def attach_candidate_lifecycle(record: dict[str, object]) -> dict[str, object]:
     """Attach state and evidence URLs while preserving the normalized record."""
     record["candidate_status"] = candidate_status(record)
+    funding = str(record.get("funding", "")).lower()
+    funding_status = str(record.get("funding_status", "")).lower()
+    if funding_status == "verified_full":
+        record["funding_classification"] = "fully_funded"
+    elif funding_status == "excluded":
+        record["funding_classification"] = "partially_funded"
+    elif "fully funded" in funding or "full funding" in funding or "full scholarship" in funding:
+        record["funding_classification"] = "potentially_fully_funded"
+    else:
+        record["funding_classification"] = "unknown"
+    deadline = str(record.get("deadline_state", "")).lower()
+    verified = str(record.get("verification_status", "")).lower() == "verified"
+    if deadline == "expired":
+        record["freshness_status"] = "closed"
+    elif deadline == "upcoming":
+        record["freshness_status"] = "upcoming"
+    elif deadline == "active" and verified:
+        # A future deadline alone does not prove the form is open.
+        record["freshness_status"] = "deadline_unknown"
+    elif not verified:
+        record["freshness_status"] = "unverified"
+    else:
+        record["freshness_status"] = "deadline_unknown"
     urls = []
     for key in ("discovery_url", "official_url", "url"):
         value = str(record.get(key, "")).strip()
         if value and value not in urls:
             urls.append(value)
     record["evidence_urls"] = urls
+    from .admissions_requirements import extract_admission_requirements
+    record["exam_requirements"] = extract_admission_requirements(
+        str(record.get("admission_requirements", ""))
+    )
     return record

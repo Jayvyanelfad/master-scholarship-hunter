@@ -374,6 +374,7 @@ def assemble_record(
         "nationality_requirements": display_fields.get("nationality", ""),
         "funding": display_fields.get("funding", ""),
         "cgpa_requirements": display_fields.get("cgpa", ""),
+        "admission_requirements": display_fields.get("admissions", ""),
         "provider": display_fields.get("provider", ""),
         "discovery_evidence": discovery_fields,
         "official_evidence": official_fields,

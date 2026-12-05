@@ -17,8 +17,9 @@ from urllib.request import Request, urlopen
 
 SEARCH_ENDPOINT = "https://api.search.brave.com/res/v1/web/search"
 DESTINATIONS = (
-    "Germany", "France", "Belgium", "Netherlands", "Finland", "Sweden",
-    "Ireland", "Japan", "South Korea", "Canada", "Australia", "Austria",
+    "Canada", "France", "Austria", "Australia", "United States", "Belgium", "China",
+    "Germany", "Netherlands", "Sweden", "Norway", "Finland", "Switzerland",
+    "United Kingdom", "Ireland", "Italy", "Spain", "Portugal", "Japan", "South Korea", "Singapore",
 )
 FIELDS = ("Computer Science", "Artificial Intelligence", "Data Science", "Cybersecurity")
 
@@ -63,9 +64,11 @@ def build_queries(*, limit: int = 24) -> tuple[str, ...]:
         '"fully funded" Master scholarship "Benin" Computer Science',
         '"Erasmus Mundus" Master "Computer Science" scholarship 2027',
     ]
-    for country in DESTINATIONS:
-        for field in FIELDS:
-            for template in templates:
+    # Rotate templates first so a bounded run covers many countries rather
+    # than exhausting every variant for the first destination.
+    for template in templates:
+        for country in DESTINATIONS:
+            for field in FIELDS:
                 queries.append(template.format(country=country, field=field))
                 if len(queries) >= max(1, limit):
                     return tuple(dict.fromkeys(queries))

@@ -64,6 +64,14 @@
         "type": "string",
         "description": "Retention lifecycle: discovered/potentially_relevant, a needs_* verification state, official_verification_pending, verified_eligible, ineligible, or expired."
       },
+      "funding_classification": {
+        "type": "string",
+        "description": "fully_funded only when tuition and living support are verified; potentially_fully_funded, partially_funded, or unknown otherwise."
+      },
+      "freshness_status": {
+        "type": "string",
+        "description": "open, upcoming, deadline_unknown, closed, expired_archived, or unverified; active recommendations exclude closed and expired records."
+      },
       "evidence_urls": {
         "type": "array",
         "description": "Canonical discovery and official evidence URLs retained for follow-up."
@@ -147,6 +155,14 @@
       "cgpa_requirements": {
         "type": "string",
         "description": "Exact structured CGPA/GPA requirement."
+      },
+      "admission_requirements": {
+        "type": "string",
+        "description": "Officially extracted admissions, language-test, examination, interview, proposal, portfolio or work-experience requirements."
+      },
+      "exam_requirements": {
+        "type": "array",
+        "description": "Structured published examination requirements with required, waivable, optional, not_required, or unknown state and exact evidence."
       },
       "cgpa_match": {
         "type": "string",

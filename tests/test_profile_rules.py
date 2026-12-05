@@ -19,8 +19,8 @@ class ProfileRuleTests(unittest.TestCase):
     def test_1_official_full_german_cs_is_strong(self):
         self.assertEqual(self.evaluate()["match_status"], "strong_match")
 
-    def test_2_usa_is_rejected(self):
-        self.assertEqual(self.evaluate(destination="USA")["match_status"], "rejected")
+    def test_2_usa_is_an_explicit_priority_destination(self):
+        self.assertEqual(self.evaluate(destination="USA")["match_status"], "strong_match")
 
     def test_3_phd_only_is_rejected(self):
         self.assertEqual(self.evaluate(degree="PhD")["match_status"], "rejected")
@@ -54,7 +54,7 @@ class ProfileRuleTests(unittest.TestCase):
 
     def test_11_destination_is_not_inferred_from_unrelated_country_text(self):
         result = self.evaluate(destination="USA", nationality="Open to all countries; unrelated news mentions Ireland")
-        self.assertEqual(result["destination_match"], "excluded")
+        self.assertEqual(result["destination_match"], "eligible")
         self.assertEqual(result["destination"], "USA")
 
     def test_12_official_country_list_without_benin_is_rejected(self):

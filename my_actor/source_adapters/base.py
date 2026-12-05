@@ -28,7 +28,7 @@ from urllib.parse import urljoin, urlparse
 
 SHARED_FIELD_KEYS = (
     "degree", "field", "funding", "nationality", "destination",
-    "deadline", "cgpa", "provider", "application_location",
+    "deadline", "cgpa", "provider", "application_location", "admissions",
 )
 
 

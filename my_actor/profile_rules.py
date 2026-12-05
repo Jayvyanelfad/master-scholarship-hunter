@@ -142,14 +142,16 @@ def analyze_destination(destination: str, url: str, source_type: str) -> tuple[s
     if not value:
         return "unknown", [_evidence("No structured institution or destination field was available.", url, source_type, "low")]
     normalized = _norm(value)
+    aliases = {"usa": "united states", "united states of america": "united states", "south korea": "south korea"}
+    normalized = aliases.get(normalized, normalized)
     if normalized in TARGET_COUNTRIES:
         return "eligible", [_evidence(f"Structured destination is {value}, a target country.", url, source_type, "high")]
-    if normalized in {"usa", "united states", "united states of america", "india"}:
+    if normalized in {"india"}:
         return "excluded", [_evidence(f"Structured destination is {value}, outside the target-country list.", url, source_type, "high")]
     for country in TARGET_COUNTRIES:
         if re.search(rf"\b{re.escape(country)}\b", normalized):
             return "eligible", [_evidence(f"Structured destination field identifies {country.title()}, a target country.", url, source_type, "high")]
-    if re.search(r"\b(?:usa|united states(?: of america)?|india)\b", normalized):
+    if re.search(r"\b(?:india)\b", normalized):
         return "excluded", [_evidence("Structured destination field identifies an excluded destination.", url, source_type, "high")]
     return "unknown", [_evidence("Structured destination names an institution or location but not a verifiable country.", url, source_type, "low")]
 

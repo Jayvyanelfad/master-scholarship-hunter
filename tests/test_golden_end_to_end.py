@@ -66,7 +66,7 @@ class PositiveGoldenTests(unittest.TestCase):
                 f"strong_match survived losing {field_name}",
             )
         _, result = evaluate_detail("daad", "daad_detail.html", DAAD_URL, destination="USA")
-        self.assertNotEqual(result["match_status"], "strong_match")
+        self.assertEqual(result["match_status"], "strong_match")
 
 
 class NegativeGoldenTests(unittest.TestCase):
@@ -93,7 +93,7 @@ class NegativeGoldenTests(unittest.TestCase):
             verification_status="verified", today=TODAY,
         )
         self.assertEqual(result["nationality_match"], "excluded")
-        self.assertEqual(result["destination_match"], "excluded")
+        self.assertEqual(result["destination_match"], "eligible")
         self.assertEqual(result["match_status"], "rejected")
         self.assertEqual(result["recommendation"], "exclude")
 
