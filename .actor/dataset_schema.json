@@ -2,6 +2,7 @@
   "$schema": "https://apify.com/schemas/v1/dataset.ide.json",
   "actorSpecification": 1,
   "fields": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
       "record_type": {
@@ -38,6 +39,7 @@
       },
       "source_provenance": {
         "type": "array",
+        "items": {"type": "object", "additionalProperties": true},
         "description": "Every source that contributed evidence to this record, with roles."
       },
       "source_domain": {
@@ -74,6 +76,7 @@
       },
       "evidence_urls": {
         "type": "array",
+        "items": {"type": "string"},
         "description": "Canonical discovery and official evidence URLs retained for follow-up."
       },
       "provider": {
@@ -90,6 +93,7 @@
       },
       "degree_evidence": {
         "type": "array",
+        "items": {"type": "object", "additionalProperties": true},
         "description": "Evidence objects for degree."
       },
       "field_requirements": {
@@ -102,6 +106,7 @@
       },
       "field_evidence": {
         "type": "array",
+        "items": {"type": "object", "additionalProperties": true},
         "description": "Evidence objects for field."
       },
       "funding": {
@@ -114,6 +119,7 @@
       },
       "funding_evidence": {
         "type": "array",
+        "items": {"type": "object", "additionalProperties": true},
         "description": "Evidence objects for funding."
       },
       "nationality_requirements": {
@@ -130,6 +136,7 @@
       },
       "nationality_evidence": {
         "type": "array",
+        "items": {"type": "object", "additionalProperties": true},
         "description": "Evidence objects for Benin eligibility."
       },
       "destination": {
@@ -142,6 +149,7 @@
       },
       "destination_evidence": {
         "type": "array",
+        "items": {"type": "object", "additionalProperties": true},
         "description": "Evidence objects for destination."
       },
       "application_from_abroad": {
@@ -150,6 +158,7 @@
       },
       "application_location_evidence": {
         "type": "array",
+        "items": {"type": "object", "additionalProperties": true},
         "description": "Evidence objects for applicant location."
       },
       "cgpa_requirements": {
@@ -162,6 +171,7 @@
       },
       "exam_requirements": {
         "type": "array",
+        "items": {"type": "object", "additionalProperties": true},
         "description": "Structured published examination requirements with required, waivable, optional, not_required, or unknown state and exact evidence."
       },
       "ielts_status": {
@@ -186,10 +196,12 @@
       },
       "deadlines": {
         "type": "array",
+        "items": {"type": "string"},
         "description": "Relevant normalized deadline values."
       },
       "deadline_evidence": {
         "type": "array",
+        "items": {"type": "object", "additionalProperties": true},
         "description": "Evidence objects for deadline."
       },
       "residence_match": {
@@ -198,10 +210,12 @@
       },
       "residence_evidence": {
         "type": "array",
+        "items": {"type": "object", "additionalProperties": true},
         "description": "Evidence objects for residence eligibility."
       },
       "profile_requirements_missing": {
         "type": "array",
+        "items": {"type": "string"},
         "description": "Mandatory applicant requirements the fixed profile cannot prove (for example work_experience)."
       },
       "discovery_timestamp": {
@@ -234,14 +248,17 @@
       },
       "reasons": {
         "type": "array",
+        "items": {"type": "string"},
         "description": "Auditable eligibility reasoning."
       },
       "warnings": {
         "type": "array",
+        "items": {"type": "string"},
         "description": "Unresolved evidence warnings."
       },
       "student_profile": {
         "type": "object",
+        "additionalProperties": true,
         "description": "Fixed target student profile."
       },
       "profile_version": {
@@ -290,28 +307,34 @@
             "type": "string"
           },
           "eligibility_requirements": {
-            "type": "array"
+            "type": "array",
+            "items": {"type": "string"}
           },
           "evidence": {
-            "type": "array"
+            "type": "array",
+            "items": {"type": "object", "additionalProperties": true}
           },
           "match_status": {
             "type": "string"
           },
           "match_reasons": {
-            "type": "array"
+            "type": "array",
+            "items": {"type": "string"}
           },
           "missing_evidence": {
-            "type": "array"
+            "type": "array",
+            "items": {"type": "string"}
           },
           "unresolved_notes": {
-            "type": "array"
+            "type": "array",
+            "items": {"type": "string"}
           },
           "last_verified_at": {
             "type": "string"
           },
           "category_details": {
-            "type": "object"
+            "type": "object",
+            "additionalProperties": true
           }
         }
       },
@@ -337,6 +360,7 @@
       },
       "gates": {
         "type": "array",
+        "items": {"type": "object", "additionalProperties": true},
         "description": "Per-gate audit trail for a non-scholarship opportunity: name, status and explanation."
       }
     }

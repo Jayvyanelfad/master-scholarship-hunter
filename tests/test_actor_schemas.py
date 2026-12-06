@@ -67,6 +67,16 @@ class DatasetSchemaTests(unittest.TestCase):
             self.assertIn(name, nested_properties)
             self.assertIsInstance(nested_properties[name]["type"], str)
 
+    def test_dataset_schema_keeps_optional_fields_optional(self):
+        fields = load("dataset_schema.json")["fields"]
+        self.assertNotIn("required", fields)
+        self.assertEqual(fields["properties"]["opportunity"]["type"], "object")
+
+    def test_dataset_schema_describes_nested_evidence_without_restricting_future_properties(self):
+        properties = load("dataset_schema.json")["fields"]["properties"]
+        self.assertEqual(properties["funding_evidence"]["items"]["type"], "object")
+        self.assertTrue(properties["funding_evidence"]["items"]["additionalProperties"])
+
     def test_views_reference_only_defined_fields(self):
         doc = load("dataset_schema.json")
         properties = doc["fields"]["properties"]

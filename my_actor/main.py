@@ -33,6 +33,7 @@ from .source_adapters import build_adapters
 from .sources import status_table
 from .search_discovery import discover_with_brave
 from .dynamic_discovery import build_dynamic_adapters
+from .dataset_records import push_dataset_records, raise_if_all_dataset_pushes_failed
 
 DEFAULT_START_URL = (
     "https://www.wemakescholars.com/"
@@ -196,11 +197,11 @@ async def _run_scholarship_crawl(actor_input: dict) -> tuple[list[dict], dict, d
 
     # Routes hold discovery records until official evidence is merged, so each
     # dataset item is one final scholarship record.
-    for record in drain_final_records():
-        try:
-            await Actor.push_data(record)
-        except Exception as error:
-            Actor.log.warning(f"Failed to push a record, continuing: {error}")
+    _, scholarship_push_report = await push_dataset_records(
+        drain_final_records(), Actor.push_data, log_error=Actor.log.error
+    )
+    Actor.log.info("Scholarship dataset persistence: " + json.dumps(scholarship_push_report.as_dict()))
+    raise_if_all_dataset_pushes_failed(scholarship_push_report, context="scholarship crawl")
 
     dataset = await Actor.open_dataset()
     dataset_data = await dataset.get_data()
@@ -240,6 +241,9 @@ async def _run_scholarship_crawl(actor_input: dict) -> tuple[list[dict], dict, d
         "search_provider": search_report.provider if search_report else "not_configured",
         "search_candidates": len(search_report.candidates) if search_report else 0,
         "search_error": search_report.error if search_report else "",
+        "dataset_records_attempted": scholarship_push_report.attempted,
+        "dataset_records_saved": scholarship_push_report.saved,
+        "dataset_records_rejected": scholarship_push_report.rejected,
         **{f"reason_{key}": value for key, value in reasons.items()},
     }
     Actor.log.info(
@@ -308,14 +312,12 @@ async def main() -> None:
 
         run = run_engines(selected, discoverer=discoverer)
 
-        pushed = 0
-        for record in run.records():
-            try:
-                await Actor.push_data(record)
-                pushed += 1
-            except Exception as error:
-                Actor.log.warning(f"Failed to push an opportunity record, continuing: {error}")
-        Actor.log.info(f"Opportunity records pushed: {pushed}")
+        engine_records = run.records()
+        saved_engine_records, engine_push_report = await push_dataset_records(
+            engine_records, Actor.push_data, log_error=Actor.log.error
+        )
+        Actor.log.info("Opportunity dataset persistence: " + json.dumps(engine_push_report.as_dict()))
+        raise_if_all_dataset_pushes_failed(engine_push_report, context="independent opportunity engines")
 
         engine_diagnostics = run.diagnostics()
         Actor.log.info("Engine diagnostics: " + json.dumps(engine_diagnostics, default=str))
@@ -336,7 +338,7 @@ async def main() -> None:
             state = {}
         tracked = [
             record["opportunity"]
-            for record in run.records()
+            for record in saved_engine_records
             if isinstance(record.get("opportunity"), dict)
         ]
         tracked.extend(
