@@ -13,7 +13,6 @@
       "editor": "stringList",
       "items": {
         "type": "string",
-        "enum": ["scholarships", "technology", "music", "languages", "all"]
       }
     },
     "start_urls": {

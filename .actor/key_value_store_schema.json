@@ -1,14 +1,8 @@
+
 {
   "$schema": "https://apify.com/schemas/v1/key-value-store-schema.json",
-  "actorSpecification": 1,
-  "views": {
-    "opportunity-tracking-diff": {
-      "title": "Opportunity tracking changes",
-      "transformation": { "fields": ["new", "changed", "expired", "total_tracked"] }
-    },
-    "source-health-history": {
-      "title": "Source health history",
-      "transformation": { "fields": ["last_attempted_at", "last_successful_fetch", "last_discovery_count", "source_health"] }
-    }
-  }
+  "actorKeyValueStoreSchemaVersion": 1,
+  "title": "Master Scholarship Hunter Key-Value Store",
+  "description": "Persistent storage for scholarship tracking and source health history.",
+  "collections": {}
 }
