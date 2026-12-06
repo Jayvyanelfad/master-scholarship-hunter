@@ -164,6 +164,14 @@
         "type": "array",
         "description": "Structured published examination requirements with required, waivable, optional, not_required, or unknown state and exact evidence."
       },
+      "ielts_status": {
+        "type": "string",
+        "description": "ielts_not_required, ielts_waiver_available, ielts_required, or requirement_unclear, based only on official evidence retained in exam_requirements."
+      },
+      "profile_fit_score": {
+        "type": "integer",
+        "description": "0–100 evidence-strength ranking for the fixed Beninese Master's computing profile. It never overrides hard exclusions."
+      },
       "cgpa_match": {
         "type": "string",
         "description": "Preserved CGPA compatibility decision."

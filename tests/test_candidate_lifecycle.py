@@ -19,6 +19,16 @@ class CandidateLifecycleTests(unittest.TestCase):
         self.assertEqual(record["funding_classification"], "fully_funded")
         self.assertEqual(record["freshness_status"], "closed")
 
+    def test_ielts_waiver_and_score_are_explicit(self):
+        record = attach_candidate_lifecycle({
+            "admission_requirements": "IELTS may be waived for English-medium study.",
+            "nationality_match": "eligible", "funding_status": "verified_full",
+            "degree_match": "eligible", "field_match": "eligible", "deadline_state": "upcoming",
+            "verification_status": "verified",
+        })
+        self.assertEqual(record["ielts_status"], "ielts_waiver_available")
+        self.assertEqual(record["profile_fit_score"], 100)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -61,4 +61,24 @@ def attach_candidate_lifecycle(record: dict[str, object]) -> dict[str, object]:
     record["exam_requirements"] = extract_admission_requirements(
         str(record.get("admission_requirements", ""))
     )
+    ielts = next((item for item in record["exam_requirements"] if item["requirement"] == "IELTS"), None)
+    if ielts is None:
+        record["ielts_status"] = "requirement_unclear"
+    elif ielts["status"] == "not_required":
+        record["ielts_status"] = "ielts_not_required"
+    elif ielts["status"] == "waivable":
+        record["ielts_status"] = "ielts_waiver_available"
+    elif ielts["status"] == "required":
+        record["ielts_status"] = "ielts_required"
+    else:
+        record["ielts_status"] = "requirement_unclear"
+    # Ranking explains evidence strength; it never overrules a hard gate.
+    score = 0
+    score += 25 if str(record.get("nationality_match", "")) == "eligible" else 0
+    score += 25 if str(record.get("funding_status", "")) == "verified_full" else 0
+    score += 15 if str(record.get("degree_match", "")) == "eligible" else 0
+    score += 15 if str(record.get("field_match", "")) == "eligible" else 0
+    score += 10 if record["freshness_status"] in {"open", "upcoming"} else 0
+    score += 10 if record["ielts_status"] in {"ielts_not_required", "ielts_waiver_available"} else 0
+    record["profile_fit_score"] = score
     return record
