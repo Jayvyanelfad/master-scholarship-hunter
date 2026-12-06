@@ -70,6 +70,11 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(health["vlir_uos"]["errors"], 1)
         self.assertIn("boom", health["vlir_uos"]["note"])
 
+    def test_source_health_exposes_actual_deduplication_count(self):
+        tracker = HealthTracker()
+        tracker.record("daad", "DAAD").deduplicated += 2
+        self.assertEqual(tracker.as_dicts()["daad"]["deduplicated"], 2)
+
     def test_rejection_breakdown_explains_zero_matches(self):
         items = [
             {"match_status": "rejected", "degree_match": "excluded"},

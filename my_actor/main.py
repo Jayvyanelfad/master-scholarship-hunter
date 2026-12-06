@@ -230,7 +230,7 @@ async def _run_scholarship_crawl(actor_input: dict) -> tuple[list[dict], dict, d
         "sources_successful": sum(1 for entry in health.values() if not entry.get("errors", 0) and entry.get("pages_seen", 0)),
         "sources_failed": sum(1 for entry in health.values() if entry.get("errors", 0)),
         "sources_zero_records": sum(1 for entry in health.values() if not entry.get("errors", 0) and not entry.get("discovered", 0)),
-        "candidates_deduplicated": max(0, sum(entry.get("discovered", 0) for entry in health.values()) - len(scholarship_items)),
+        "candidates_deduplicated": sum(entry.get("deduplicated", 0) for entry in health.values()),
         "discovery_pages_seen": sum(entry.get("pages_seen", 0) for entry in health.values()),
         "candidate_records_discovered": sum(entry.get("stored", 0) for entry in health.values()),
         "junk_pages_skipped": sum(entry.get("junk_skipped", 0) for entry in health.values()),

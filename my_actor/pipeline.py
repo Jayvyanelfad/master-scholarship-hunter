@@ -37,6 +37,7 @@ class SourceHealth:
     verified: int = 0
     strong_matches: int = 0
     stored: int = 0
+    deduplicated: int = 0
     junk_skipped: int = 0
     possible: int = 0
     rejected: int = 0
@@ -55,6 +56,7 @@ class SourceHealth:
             "verified": self.verified,
             "strong_matches": self.strong_matches,
             "stored": self.stored,
+            "deduplicated": self.deduplicated,
             "junk_skipped": self.junk_skipped,
             "possible": self.possible,
             "rejected": self.rejected,

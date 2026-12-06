@@ -1,5 +1,6 @@
 import asyncio
 from datetime import UTC, datetime
+from enum import StrEnum
 import json
 import unittest
 
@@ -89,6 +90,23 @@ class DatasetRecordNormalisationTests(unittest.TestCase):
     def test_non_json_safe_value_has_actionable_field_error(self):
         with self.assertRaisesRegex(DatasetRecordError, "field='match_score'"):
             normalize_dataset_record(scholarship_record(match_score=float("nan")))
+
+    def test_enum_and_collection_values_are_serialized(self):
+        class Status(StrEnum):
+            VERIFIED = "verified"
+
+        record = normalize_dataset_record(
+            scholarship_record(
+                verification_status=Status.VERIFIED,
+                warnings=("official evidence retained",),
+            )
+        )
+        self.assertEqual(record["verification_status"], "verified")
+        self.assertEqual(record["warnings"], ["official evidence retained"])
+
+    def test_invalid_declared_field_type_has_actionable_error(self):
+        with self.assertRaisesRegex(DatasetRecordError, "expected integer, got str"):
+            normalize_dataset_record(scholarship_record(match_score="100"))
 
 
 class DatasetPushAccountingTests(unittest.IsolatedAsyncioTestCase):

@@ -12,7 +12,7 @@
       "prefill": ["scholarships"],
       "editor": "stringList",
       "items": {
-        "type": "string",
+        "type": "string"
       }
     },
     "start_urls": {

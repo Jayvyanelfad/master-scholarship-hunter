@@ -246,6 +246,10 @@ def _store_evaluated(
     if outcome in {"inserted", "upgraded"}:
         _stored_per_source[source_id] = _stored_per_source.get(source_id, 0) + 1
         health.stored += 1
+    elif outcome == "duplicate":
+        # This is the only count that represents actual final-record
+        # deduplication. It must not be derived from persistence outcomes.
+        health.deduplicated += 1
     status = str(result.get("match_status", ""))
     if verification_status == "verified":
         health.verified += 1
